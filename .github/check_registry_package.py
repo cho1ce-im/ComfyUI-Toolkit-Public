@@ -7,11 +7,11 @@ from zipfile import ZipFile
 from comfy_cli.constants import NODE_ZIP_FILENAME
 
 ROOT_FILES = {
-    "__init__.py", "README.md", "pyproject.toml", "requirements.txt",
+    "__init__.py", "workflow_sync.py", "README.md", "pyproject.toml", "requirements.txt",
     ".gitignore", ".gitattributes", ".comfyignore", "LICENSE",
 }
 REQUIRED = {
-    "__init__.py", "pyproject.toml", "requirements.txt", "toolkit_grsai/__init__.py",
+    "__init__.py", "workflow_sync.py", "pyproject.toml", "requirements.txt", "toolkit_grsai/__init__.py",
     "toolkit_endpoint/__init__.py", "toolkit_grsai/LICENSE", "toolkit_endpoint/LICENSE",
 }
 PROVIDERS = {

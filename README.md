@@ -13,7 +13,7 @@
    ```text
    https://github.com/cho1ce-im/ComfyUI-Toolkit-Public.git
    ```
-3. 重启 ComfyUI。在 **模板** 中搜索服务或模型；也可从仓库的 `example_workflows` 导入 JSON。参考图工作流先上传素材。每位成员在蓝色节点填对应平台的 API Key，发起生成才会按平台规则计费。
+3. **重启 ComfyUI 后刷新网页**。点左侧 **工作流**，展开 **GrsAI（16）**、**OpenAI 官方（2）** 或 **QuickRouter（4）**。在蓝色节点填自己的 API Key；参考图工作流先上传素材。发起生成才会计费。
 
 **Manager 禁止安装未登记的 Git 地址？** 保留现有安全设置，请维护者把这个可信仓库用 Git 克隆到 ComfyUI 的 `custom_nodes`，然后重启。公共仓库克隆不需要 GitHub 登录：
 
@@ -26,7 +26,11 @@ git clone https://github.com/cho1ce-im/ComfyUI-Toolkit-Public.git
 
 ## 以后更新
 
-进入 **ComfyUI-Manager → Custom Nodes Manager → 已安装**，更新 `ComfyUI-Toolkit-Public` 后重启。提供单项更新的 Manager 可直接点 **Update**；某些版本只在 **Update All Custom Nodes** 中更新未登记的 Git 节点。插件和模板由同一个 Git 版本发布，更新不会覆盖个人另存的工作流。
+更新插件 → 重启 ComfyUI → 刷新网页。Manager 如有单项 **Update** 就点它；找不到时，可在插件目录运行 `git pull --ff-only`。
+
+从 1.1.0 起，每次启动都会从插件自带的 `example_workflows` 补齐左侧缺少的示例，无需单独下载。已有同名文件不改、不删。删除或改名后，下次启动会补回原名示例。要看同名示例的新版，请从 **模板** 打开，或先把自己的版本另存并移走旧文件。
+
+同步只在本机进行，不读取个人工作流内容。默认位置是 `ComfyUI/user/default/workflows/`；自定义用户目录及已注册的多用户按各自目录同步。
 
 公开仓库、模板和安装包里没有 API Key，也不包含原始参考图。请不要把含密钥的工作流或截图提交到此仓库。
 
