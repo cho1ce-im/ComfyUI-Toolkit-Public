@@ -10,31 +10,54 @@ from PIL import Image
 from typing import Optional, Union, List, Tuple
 import torch
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
+
+
+class GrsaiAPIError(Exception):
+    """GrsAI 请求或结果下载失败。"""
+
+
+def download_result_media(url: str, label: str, limit_mib: int, timeout=(10, 60)) -> io.BytesIO:
+    if not isinstance(url, str):
+        raise GrsaiAPIError(f"GrsAI 返回的{label}地址格式无效。")
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        raise GrsaiAPIError(f"GrsAI 返回的{label}地址格式无效。") from None
+    if parts.scheme != "https" or not re.fullmatch(
+        r"(?:[a-z0-9-]+\.)*aitohumanize\.com(?::443)?", parts.netloc, re.IGNORECASE | re.ASCII
+    ):
+        raise GrsaiAPIError(f"{label}结果地址不在 GrsAI 文档所用的媒体域名内。")
+
+    limit = limit_mib * 1024 * 1024
+    media = io.BytesIO()
+    try:
+        # Do not reuse the authenticated API session or follow a CDN redirect.
+        with requests.get(url, stream=True, timeout=timeout, allow_redirects=False) as response:
+            if response.status_code != 200:
+                raise GrsaiAPIError(f"{label}下载失败（HTTP {response.status_code}）。")
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                if media.tell() + len(chunk) > limit:
+                    raise GrsaiAPIError(f"返回的{label}超过 {limit_mib} MiB 下载上限。")
+                media.write(chunk)
+    except requests.RequestException:
+        raise GrsaiAPIError(f"{label}下载失败，请检查网络并在 GrsAI 日志取回已有结果。") from None
+    if not media.tell():
+        raise GrsaiAPIError(f"GrsAI 返回了空{label}。")
+    media.seek(0)
+    return media
 
 
 def download_image(url: str, timeout: int = 30) -> Optional[Image.Image]:
-    """
-    从URL下载图像
-
-    Args:
-        url: 图像URL
-        timeout: 超时时间（秒）
-
-    Returns:
-        PIL.Image对象，如果下载失败返回None
-    """
     try:
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-        }
-        response = requests.get(url, headers=headers, timeout=timeout)
-        response.raise_for_status()
-
-        image = Image.open(io.BytesIO(response.content))
+        image = Image.open(download_result_media(url, "图片", 64, timeout=timeout))
+        image.load()
         return image
-    except Exception as e:
-        print(f"图像下载失败，错误: {str(e)}")
+    except GrsaiAPIError as error:
+        print(error)
+        return None
+    except (OSError, ValueError, Image.DecompressionBombError):
+        print("GrsAI 返回的图片解码失败。")
         return None
 
 

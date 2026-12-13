@@ -34,6 +34,8 @@ git clone https://github.com/cho1ce-im/ComfyUI-Toolkit-Public.git
 
 公开仓库、模板和安装包里没有 API Key，也不包含原始参考图。请不要把含密钥的工作流或截图提交到此仓库。
 
+1.1.0 的 GrsAI 节点只用节点传入的密钥，不加载 .env 文件或读写系统密钥。运行时按需调用所选平台。GrsAI 结果只从 aitohumanize.com 及其子域通过 HTTPS 下载，不转发 API 密钥、不跟随重定向。单张图片上限 64 MiB，单个视频上限 256 MiB。下载失败时先到 GrsAI 日志取回结果，避免重复计费。
+
 [ComfyUI-Manager 官方说明](https://github.com/Comfy-Org/ComfyUI-Manager) · [ComfyUI 模板机制](https://docs.comfy.org/custom-nodes/workflow_templates)
 
 ## 来源与许可证

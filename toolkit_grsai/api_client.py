@@ -5,7 +5,7 @@ GrsAI API客户端
 
 from io import BytesIO
 import json
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 import requests
 from typing import Optional, Dict, Any, List, Tuple, TYPE_CHECKING
@@ -16,16 +16,10 @@ if TYPE_CHECKING:
 
 try:
     from .config import GrsaiConfig, default_config
-    from .utils import format_error_message, download_image
+    from .utils import GrsaiAPIError, download_image, download_result_media, format_error_message
 except ImportError:
     from config import GrsaiConfig, default_config
-    from utils import format_error_message, download_image
-
-
-class GrsaiAPIError(Exception):
-    """API调用异常"""
-
-    pass
+    from utils import GrsaiAPIError, download_image, download_result_media, format_error_message
 
 
 GPT_IMAGE_QUALITIES = {
@@ -163,40 +157,11 @@ class GrsaiAPI:
         query = urlencode({"id": task_id})
         return self._make_request("GET", f"/v1/api/result?{query}", timeout=20)
 
-    @staticmethod
-    def _download_result_media(url: str, label: str, limit_mib: int) -> BytesIO:
-        try:
-            parts = urlsplit(url)
-            host = parts.hostname or ""
-            if (parts.scheme != "https" or parts.username is not None or parts.port not in (None, 443)
-                    or not (host == "aitohumanize.com" or host.endswith(".aitohumanize.com"))):
-                raise GrsaiAPIError(f"{label}结果地址不在 GrsAI 文档所用的媒体域名内。")
-        except ValueError:
-            raise GrsaiAPIError(f"GrsAI 返回的{label}地址格式无效。") from None
-
-        limit = limit_mib * 1024 * 1024
-        media = BytesIO()
-        try:
-            # The result CDN must never receive the GrsAI API authorization header.
-            with requests.get(url, stream=True, timeout=(10, 60), allow_redirects=False) as response:
-                if response.status_code != 200:
-                    raise GrsaiAPIError(f"{label}下载失败（HTTP {response.status_code}）。")
-                for chunk in response.iter_content(chunk_size=1024 * 1024):
-                    if media.tell() + len(chunk) > limit:
-                        raise GrsaiAPIError(f"返回的{label}超过 {limit_mib} MiB 下载上限。")
-                    media.write(chunk)
-        except requests.RequestException:
-            raise GrsaiAPIError(f"{label}下载失败，请检查网络并在 GrsAI 日志取回已有结果。") from None
-        if not media.tell():
-            raise GrsaiAPIError(f"GrsAI 返回了空{label}。")
-        media.seek(0)
-        return media
-
     def download_video(self, url: str) -> BytesIO:
-        return self._download_result_media(url, "视频", 256)
+        return download_result_media(url, "视频", 256)
 
     def download_banana3_image(self, url: str) -> BytesIO:
-        return self._download_result_media(url, "图片", 64)
+        return download_result_media(url, "图片", 64)
 
     def gpt_image_generate_image(
         self,
@@ -247,7 +212,7 @@ class GrsaiAPI:
             # 如果没有status字段，可能是直接报错了但http code是200
             if "error" in response:
                 raise GrsaiAPIError(f"API返回错误: {response['error']}")
-            raise GrsaiAPIError(f"API响应缺失 'status' 字段: {response}")
+            raise GrsaiAPIError("API响应缺失 'status' 字段")
 
         if status != "succeeded":
             detail = response.get("error") or status
@@ -450,15 +415,11 @@ class GrsaiAPI:
         status = response["status"]
         if status != "succeeded":
             print(f"🎨 图像生成失败: {response['id']}")
-            print(json.dumps(response, indent=4, ensure_ascii=False))
             raise GrsaiAPIError(f"图像生成失败: {response['id']}")
 
         print("🎨 图像生成成功, 开始下载图像...")
 
         image_url = response["url"]
-        print(image_url)
-        if not isinstance(image_url, str) or not image_url.startswith("http"):
-            raise GrsaiAPIError(f"API返回了无效的图片URL格式: {str(image_url)[:100]}")
 
         try:
             # 下载图像
@@ -498,7 +459,7 @@ class GrsaiAPI:
             Dict: 状态信息
         """
         status = {
-            "api_key_valid": bool(self.config.get_api_key()),
+            "api_key_valid": bool(self.api_key.strip()),
             "base_url": self.config.get_config("api_base_url"),
             "model": self.config.get_config("model"),
             "timeout": self.config.get_config("timeout"),
